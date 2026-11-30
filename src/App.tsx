@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, Plus } from 'lucide-react';
-import {
-  DEFAULT_SYSTEM_PROMPT,
-  type AppView,
-  type ChatMessage,
-  type ConnectionStatusInfo,
-  type ThemeMode,
+import type {
+  AppView,
+  ChatMessage,
+  ConnectionStatusInfo,
+  ThemeMode,
 } from './constants/lui';
 import { ChatView } from './components/ChatView';
 import { SettingsView } from './components/SettingsView';
@@ -32,7 +31,6 @@ export default function App() {
 
   const [connection, setConnection] = useState<ConnectionStatusInfo>(INITIAL_CONNECTION);
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
-  const [systemPrompt, setSystemPrompt] = useState<string>(DEFAULT_SYSTEM_PROMPT);
 
   // Ephemeral in-memory chat history only (resets on page reload)
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -132,7 +130,6 @@ export default function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             messages: historyForApi,
-            systemPrompt,
           }),
         });
 
@@ -238,7 +235,7 @@ export default function App() {
         setIsStreaming(false);
       }
     },
-    [connection.ready, isStreaming, messages, systemPrompt]
+    [connection.ready, isStreaming, messages]
   );
 
   return (
@@ -314,8 +311,6 @@ export default function App() {
         ) : (
           <SettingsView
             connection={connection}
-            systemPrompt={systemPrompt}
-            onSaveSystemPrompt={setSystemPrompt}
             theme={theme}
             onSetTheme={setTheme}
             isCheckingStatus={isCheckingStatus}

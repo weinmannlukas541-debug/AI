@@ -11,17 +11,29 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
-const LOCAL_OLLAMA_URL = normalizeBaseUrl(
-  process.env.OLLAMA_LOCAL_URL || 'http://127.0.0.1:11434',
-  ['http:', 'https:']
-) || 'http://127.0.0.1:11434';
+const LOCAL_OLLAMA_URLS = Array.from(
+  new Set([
+    normalizeBaseUrl(process.env.OLLAMA_LOCAL_URL || 'http://localhost:11434', ['http:', 'https:']) ||
+      'http://localhost:11434',
+    'http://localhost:11434',
+    'http://127.0.0.1:11434',
+  ])
+);
 
-const NGROK_API_URL = normalizeBaseUrl(
-  process.env.NGROK_API_URL || 'http://127.0.0.1:4040/api/tunnels',
-  ['http:']
-) || 'http://127.0.0.1:4040/api/tunnels';
+const NGROK_API_URLS = Array.from(
+  new Set([
+    normalizeBaseUrl(process.env.NGROK_API_URL || 'http://127.0.0.1:4040/api/tunnels', ['http:']) ||
+      'http://127.0.0.1:4040/api/tunnels',
+    'http://127.0.0.1:4040/api/tunnels',
+    'http://localhost:4040/api/tunnels',
+  ])
+);
 
 const PREFERRED_OLLAMA_MODEL = (process.env.OLLAMA_MODEL || '').trim();
+
+const CONFIGURED_NGROK_TUNNEL_URL = isValidHttpsNgrokUrl(
+  process.env.OLLAMA_TUNNEL_URL || 'https://primp-deflator-outsmart.ngrok-free.dev'
+);
 
 const DEFAULT_LUI_SYSTEM_PROMPT = `Du bist Lui-1, eine KI, die von Lukas entwickelt wurde.
 
@@ -181,50 +193,59 @@ class OllamaTunnelManager {
   }
 
   private async detectNgrokHttpsTunnel(): Promise<string | null> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1400);
+    for (const apiUrl of NGROK_API_URLS) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1400);
 
-    try {
-      const response = await fetch(NGROK_API_URL, {
-        method: 'GET',
-        signal: controller.signal,
-        headers: { Accept: 'application/json' },
-      });
+      try {
+        const response = await fetch(apiUrl, {
+          method: 'GET',
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        });
 
-      if (!response.ok) {
-        return null;
+        if (!response.ok) {
+          continue;
+        }
+
+        const payload = (await response.json()) as { tunnels?: NgrokTunnelEntry[] };
+        const tunnels = Array.isArray(payload?.tunnels) ? payload.tunnels : [];
+
+        const httpsTunnels = tunnels.filter(
+          (t) =>
+            t.proto === 'https' &&
+            typeof t.public_url === 'string' &&
+            t.public_url.startsWith('https://')
+        );
+
+        const ollamaSpecific = httpsTunnels.find(
+          (t) =>
+            typeof t.config?.addr === 'string' &&
+            (t.config.addr.includes('11434') || t.config.addr.includes('localhost:11434'))
+        );
+
+        const chosen = ollamaSpecific || httpsTunnels[0];
+        if (!chosen?.public_url) {
+          continue;
+        }
+
+        const validated = isValidHttpsNgrokUrl(chosen.public_url);
+        if (validated) {
+          return validated;
+        }
+      } catch {
+        // Try next local ngrok API address
+      } finally {
+        clearTimeout(timer);
       }
-
-      const payload = (await response.json()) as { tunnels?: NgrokTunnelEntry[] };
-      const tunnels = Array.isArray(payload?.tunnels) ? payload.tunnels : [];
-
-      const httpsTunnels = tunnels.filter(
-        (t) =>
-          t.proto === 'https' &&
-          typeof t.public_url === 'string' &&
-          t.public_url.startsWith('https://')
-      );
-
-      const ollamaSpecific = httpsTunnels.find((t) =>
-        typeof t.config?.addr === 'string' && t.config.addr.includes('11434')
-      );
-
-      const chosen = ollamaSpecific || httpsTunnels[0];
-      if (!chosen?.public_url) {
-        return null;
-      }
-
-      return isValidHttpsNgrokUrl(chosen.public_url);
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
     }
+
+    return null;
   }
 
   private async probeOllama(baseUrl: string): Promise<PublicModelInfo[] | null> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2200);
+    const timer = setTimeout(() => controller.abort(), 2400);
 
     try {
       const response = await fetch(`${baseUrl}/api/tags`, {
@@ -271,17 +292,36 @@ class OllamaTunnelManager {
       }
     }
 
-    // Prefer direct local Ollama when running on Lukas's Windows PC for minimal latency;
-    // automatically use the detected HTTPS ngrok tunnel as fallback or when configured.
+    // Priority:
+    // 1. Auto-detected local ngrok API tunnel (http://127.0.0.1:4040/api/tunnels)
+    // 2. Configured ngrok HTTPS tunnel (OLLAMA_TUNNEL_URL / primp-deflator-outsmart.ngrok-free.dev)
+    // 3. Local Ollama fallback (http://localhost:11434 / http://127.0.0.1:11434)
     let activeEndpoint: string | null = null;
-    let models = await this.probeOllama(LOCAL_OLLAMA_URL);
+    let models: PublicModelInfo[] | null = null;
 
-    if (models !== null) {
-      activeEndpoint = LOCAL_OLLAMA_URL;
-    } else if (detectedNgrokUrl) {
-      models = await this.probeOllama(detectedNgrokUrl);
+    const tunnelCandidates = Array.from(
+      new Set(
+        [detectedNgrokUrl, CONFIGURED_NGROK_TUNNEL_URL].filter(
+          (url): url is string => Boolean(url)
+        )
+      )
+    );
+
+    for (const tunnelUrl of tunnelCandidates) {
+      models = await this.probeOllama(tunnelUrl);
       if (models !== null) {
-        activeEndpoint = detectedNgrokUrl;
+        activeEndpoint = tunnelUrl;
+        break;
+      }
+    }
+
+    if (models === null) {
+      for (const localUrl of LOCAL_OLLAMA_URLS) {
+        models = await this.probeOllama(localUrl);
+        if (models !== null) {
+          activeEndpoint = localUrl;
+          break;
+        }
       }
     }
 
@@ -304,9 +344,9 @@ class OllamaTunnelManager {
     this.snapshot = {
       status: isReady ? 'connected' : 'disconnected',
       ollamaReachable: isReady,
-      tunnelActive: Boolean(detectedNgrokUrl),
+      tunnelActive: Boolean(detectedNgrokUrl || (activeEndpoint && activeEndpoint.startsWith('https://'))),
       activeEndpoint,
-      ngrokHttpsUrl: detectedNgrokUrl,
+      ngrokHttpsUrl: detectedNgrokUrl || CONFIGURED_NGROK_TUNNEL_URL,
       models: safeModels,
       defaultModel,
       lastCheckedAt: Date.now(),
@@ -384,7 +424,7 @@ interface IncomingChatMessage {
 
 function validateChatPayload(
   body: unknown
-): { ok: true; messages: IncomingChatMessage[]; systemPrompt: string } | { ok: false; error: string } {
+): { ok: true; messages: IncomingChatMessage[] } | { ok: false; error: string } {
   if (!body || typeof body !== 'object') {
     return { ok: false, error: 'Ungültige Anfrage.' };
   }
@@ -413,18 +453,9 @@ function validateChatPayload(
     });
   }
 
-  let systemPrompt = DEFAULT_LUI_SYSTEM_PROMPT;
-  if (typeof record.systemPrompt === 'string' && record.systemPrompt.trim().length > 0) {
-    if (record.systemPrompt.length > 8000) {
-      return { ok: false, error: 'Der System-Prompt darf maximal 8.000 Zeichen lang sein.' };
-    }
-    systemPrompt = record.systemPrompt.trim();
-  }
-
   return {
     ok: true,
     messages: sanitizedMessages,
-    systemPrompt,
   };
 }
 
@@ -548,7 +579,7 @@ async function startServer(): Promise<void> {
           model: activeModel,
           stream: true,
           messages: [
-            { role: 'system', content: validation.systemPrompt },
+            { role: 'system', content: DEFAULT_LUI_SYSTEM_PROMPT },
             ...validation.messages,
           ],
         }),

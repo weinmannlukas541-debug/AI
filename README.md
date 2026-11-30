@@ -48,8 +48,8 @@ Am einfachsten startest du alles über die mitgelieferte **`start.bat`** (Doppel
 
 1. Prüft, ob **Node.js** und `node_modules` vorhanden sind (installiert fehlende Pakete automatisch).
 2. Baut bei Bedarf die Produktionsoberfläche (`dist/`).
-3. Prüft, ob **Ollama** auf `http://127.0.0.1:11434` läuft (und startet `ollama serve` automatisch im Hintergrund, falls nicht aktiv).
-4. Prüft, ob **ngrok** auf `http://127.0.0.1:4040` läuft (und startet `ngrok http 11434` im eigenen Fenster, falls ngrok installiert ist).
+3. Prüft, ob **Ollama** auf `http://localhost:11434` läuft (und startet `ollama serve` automatisch im Hintergrund, falls nicht aktiv).
+4. Prüft, ob **ngrok** auf `http://127.0.0.1:4040` läuft (und startet `ngrok http http://localhost:11434 --host-header=rewrite` im eigenen Fenster, falls ngrok installiert ist).
 5. Zeigt den aktuellen Status an und startet das **Lui-1 Backend** auf `http://localhost:3000`.
 
 ---
@@ -65,7 +65,7 @@ ollama serve
 
 **Terminal 2 – ngrok-Tunnel für Ollama starten:**
 ```bat
-ngrok http 11434
+ngrok http http://localhost:11434 --host-header=rewrite
 ```
 
 **Terminal 3 – Lui-1 Backend starten:**

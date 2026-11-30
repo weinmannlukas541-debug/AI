@@ -1,22 +1,9 @@
-import { useState } from 'react';
-import {
-  Check,
-  Moon,
-  RefreshCw,
-  RotateCcw,
-  Sun,
-} from 'lucide-react';
-import {
-  DEFAULT_SYSTEM_PROMPT,
-  type ConnectionStatusInfo,
-  type ThemeMode,
-} from '../constants/lui';
+import { Moon, RefreshCw, Sun } from 'lucide-react';
+import type { ConnectionStatusInfo, ThemeMode } from '../constants/lui';
 import { StatusIndicator } from './StatusIndicator';
 
 interface SettingsViewProps {
   connection: ConnectionStatusInfo;
-  systemPrompt: string;
-  onSaveSystemPrompt: (prompt: string) => void;
   theme: ThemeMode;
   onSetTheme: (theme: ThemeMode) => void;
   isCheckingStatus: boolean;
@@ -26,32 +13,12 @@ interface SettingsViewProps {
 
 export function SettingsView({
   connection,
-  systemPrompt,
-  onSaveSystemPrompt,
   theme,
   onSetTheme,
   isCheckingStatus,
   onRefreshStatus,
   onBackToChat,
 }: SettingsViewProps) {
-  const [draftPrompt, setDraftPrompt] = useState(systemPrompt);
-  const [savedNotice, setSavedNotice] = useState(false);
-
-  const handleSavePrompt = () => {
-    const cleaned = draftPrompt.trim() || DEFAULT_SYSTEM_PROMPT;
-    setDraftPrompt(cleaned);
-    onSaveSystemPrompt(cleaned);
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2000);
-  };
-
-  const handleResetPrompt = () => {
-    setDraftPrompt(DEFAULT_SYSTEM_PROMPT);
-    onSaveSystemPrompt(DEFAULT_SYSTEM_PROMPT);
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2000);
-  };
-
   return (
     <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-8">
       <div className="mx-auto max-w-3xl space-y-10 pb-12">
@@ -62,7 +29,7 @@ export function SettingsView({
               Einstellungen
             </h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Verwalte Persönlichkeit, Darstellung und den aktuellen Status von Lui-1.
+              Verwalte Darstellung, Verbindungsstatus und Informationen zu Lui-1.
             </p>
           </div>
           <button
@@ -106,58 +73,7 @@ export function SettingsView({
           </div>
         </section>
 
-        {/* Section 2: System-Prompt */}
-        <section className="space-y-4 border-b border-slate-200/80 dark:border-white/[0.08] pb-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-base font-semibold text-slate-950 dark:text-white">
-                System-Prompt (Persönlichkeit)
-              </h2>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                Steuert Tonfall, Höflichkeit und Regeln von Lui-1. Standardmäßig ist die offizielle Persönlichkeit aktiv.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleResetPrompt}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#14171D] px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.06] transition-colors whitespace-nowrap shrink-0"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Standard wiederherstellen</span>
-            </button>
-          </div>
-
-          <textarea
-            rows={11}
-            value={draftPrompt}
-            onChange={(e) => setDraftPrompt(e.target.value)}
-            aria-label="System-Prompt bearbeiten"
-            className="w-full rounded-2xl border border-slate-200/90 dark:border-white/[0.1] bg-white dark:bg-[#14171D] p-4 font-mono text-[13px] leading-relaxed text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:outline-none"
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-              {draftPrompt.length} / 8000 Zeichen · Änderungen gelten nur für die aktuelle Sitzung
-            </span>
-            <div className="flex items-center gap-3">
-              {savedNotice && (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                  <Check className="h-3.5 w-3.5" />
-                  <span>Übernommen</span>
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={handleSavePrompt}
-                className="rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2 text-xs font-medium text-white transition-colors whitespace-nowrap shrink-0"
-              >
-                System-Prompt übernehmen
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Section 3: Erscheinungsbild */}
+        {/* Section 2: Erscheinungsbild */}
         <section className="space-y-4 border-b border-slate-200/80 dark:border-white/[0.08] pb-8">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-950 dark:text-white">
@@ -196,7 +112,7 @@ export function SettingsView({
           </div>
         </section>
 
-        {/* Section 4: Entwicklerinformationen */}
+        {/* Section 3: Entwicklerinformationen */}
         <section className="space-y-4">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-950 dark:text-white">

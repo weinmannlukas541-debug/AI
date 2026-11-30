@@ -40,8 +40,8 @@ if not exist "dist" (
 )
 
 :: 4. Ollama pruefen / starten
-echo [1/3] Pruefe lokalen Ollama-Server ^(127.0.0.1:11434^)...
-powershell -NoProfile -Command "try { $r = Invoke-WebRequest -Uri 'http://127.0.0.1:11434/api/tags' -UseBasicParsing -TimeoutSec 2; exit 0 } catch { exit 1 }" >nul 2>nul
+echo [1/3] Pruefe lokalen Ollama-Server ^(http://localhost:11434^)...
+powershell -NoProfile -Command "try { $r = Invoke-WebRequest -Uri 'http://localhost:11434/api/tags' -UseBasicParsing -TimeoutSec 2; exit 0 } catch { exit 1 }" >nul 2>nul
 if errorlevel 1 (
     where ollama >nul 2>nul
     if errorlevel 1 (
@@ -64,8 +64,8 @@ if errorlevel 1 (
     if errorlevel 1 (
         echo [HINWEIS] ngrok wurde nicht im PATH gefunden ^(optional fuer Tunnel-Erkennung^).
     ) else (
-        echo [INFO] Starte ngrok Tunnel ^(ngrok http 11434^) in einem neuen Fenster...
-        start "ngrok Tunnel (Lui-1)" cmd /c "ngrok http 11434"
+        echo [INFO] Starte ngrok Tunnel ^(ngrok http http://localhost:11434^) in einem neuen Fenster...
+        start "ngrok Tunnel (Lui-1)" cmd /c "ngrok http http://localhost:11434 --host-header=rewrite"
         timeout /t 3 /nobreak >nul
     )
 ) else (
